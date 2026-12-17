@@ -13,12 +13,13 @@ use Illuminate\Notifications\Slack\BlockKit\Blocks\SectionBlock;
 use Illuminate\Notifications\Slack\Contracts\BlockContract;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Traits\Conditionable;
+use Illuminate\Support\Traits\Macroable;
 use JsonException;
 use LogicException;
 
 class SlackMessage implements Arrayable
 {
-    use Conditionable;
+    use Conditionable, Macroable;
 
     /**
      * The channel to send the message on.
