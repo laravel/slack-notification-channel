@@ -17,6 +17,7 @@ use Illuminate\Tests\Notifications\Slack\SlackChannelTestNotifiable;
 use Illuminate\Tests\Notifications\Slack\SlackChannelTestNotification;
 use Illuminate\Tests\Notifications\Slack\TestCase;
 use LogicException;
+use PHPUnit\Framework\ExpectationFailedException;
 use RuntimeException;
 
 class SlackMessageTest extends TestCase
@@ -573,5 +574,75 @@ class SlackMessageTest extends TestCase
         $this->assertStringNotContainsStringIgnoringCase('#ghost-talk', $returnedUrl);
 
         $this->assertEquals($expectedUrl, $returnedUrl);
+    }
+
+    public function test_it_can_assert_against_the_message(): void
+    {
+        (new SlackMessage())
+            ->to('#ghost-talk')
+            ->text('Budget Performance')
+            ->headerBlock('Budget Performance')
+            ->contextBlock(function (ContextBlock $block) {
+                $block->text('Q4 2026');
+            })
+            ->sectionBlock(function (SectionBlock $block) {
+                $block->text('A message *with some bold text*.')->markdown();
+                $block->field('Revenue')->markdown();
+            })
+            ->actionsBlock(function (ActionsBlock $block) {
+                $block->button('Acknowledge');
+            })
+            ->assertTo('#ghost-talk')
+            ->assertHasText('Budget Performance')
+            ->assertSeeInBlocks('Budget Performance')
+            ->assertSeeInBlocks('Q4 2026')
+            ->assertSeeInBlocks('*with some bold text*')
+            ->assertSeeInBlocks('Revenue')
+            ->assertSeeInBlocks('Acknowledge')
+            ->assertDontSeeInBlocks('Expenses');
+    }
+
+    public function test_it_only_asserts_against_the_text_within_blocks(): void
+    {
+        $this->expectException(ExpectationFailedException::class);
+        $this->expectExceptionMessage('Did not see expected text [mrkdwn] within Slack message blocks.');
+
+        (new SlackMessage())
+            ->sectionBlock(function (SectionBlock $block) {
+                $block->text('A message *with some bold text*.')->markdown();
+            })
+            ->assertSeeInBlocks('mrkdwn');
+    }
+
+    public function test_it_fails_when_the_message_is_not_sent_to_the_channel(): void
+    {
+        $this->expectException(ExpectationFailedException::class);
+        $this->expectExceptionMessage('Slack message was not sent to the expected channel [#random].');
+
+        (new SlackMessage())->to('#ghost-talk')->text('Budget Performance')->assertTo('#random');
+    }
+
+    public function test_it_fails_when_the_message_does_not_have_the_text(): void
+    {
+        $this->expectException(ExpectationFailedException::class);
+        $this->expectExceptionMessage('Slack message does not have the expected text.');
+
+        (new SlackMessage())->text('Budget Performance')->assertHasText('Expenses');
+    }
+
+    public function test_it_fails_when_the_text_is_not_in_the_blocks(): void
+    {
+        $this->expectException(ExpectationFailedException::class);
+        $this->expectExceptionMessage('Did not see expected text [Expenses] within Slack message blocks.');
+
+        (new SlackMessage())->text('Expenses')->headerBlock('Budget Performance')->assertSeeInBlocks('Expenses');
+    }
+
+    public function test_it_fails_when_the_text_is_in_the_blocks(): void
+    {
+        $this->expectException(ExpectationFailedException::class);
+        $this->expectExceptionMessage('Saw unexpected text [Budget] within Slack message blocks.');
+
+        (new SlackMessage())->headerBlock('Budget Performance')->assertDontSeeInBlocks('Budget');
     }
 }
