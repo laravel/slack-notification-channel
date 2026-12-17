@@ -626,4 +626,15 @@ class SlackMessageTest extends TestCase
 
         (new SlackMessage())->headerBlock('Header')->assertDontSeeInBlocks('Header');
     }
+
+    public function test_it_is_macroable(): void
+    {
+        SlackMessage::macro('channel', function () {
+            return $this->channel;
+        });
+
+        $this->assertSame('#ghost-talk', (new SlackMessage())->to('#ghost-talk')->channel());
+
+        SlackMessage::flushMacros();
+    }
 }
