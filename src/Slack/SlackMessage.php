@@ -16,6 +16,7 @@ use Illuminate\Support\Traits\Conditionable;
 use Illuminate\Support\Traits\Macroable;
 use JsonException;
 use LogicException;
+use PHPUnit\Framework\Assert as PHPUnit;
 
 class SlackMessage implements Arrayable
 {
@@ -343,5 +344,79 @@ class SlackMessage implements Arrayable
         }
 
         dd($this->toBlockKitBuilderUrl());
+    }
+
+    /**
+     * Assert that the message is sent to the given channel.
+     */
+    public function assertTo(string $channel): self
+    {
+        PHPUnit::assertSame(
+            $channel,
+            $this->channel,
+            "Slack message was not sent to the expected channel [{$channel}]."
+        );
+
+        return $this;
+    }
+
+    /**
+     * Assert that the message has the given fallback text.
+     */
+    public function assertHasText(string $text): self
+    {
+        PHPUnit::assertSame(
+            $text,
+            $this->text,
+            'Slack message does not have the expected text.'
+        );
+
+        return $this;
+    }
+
+    /**
+     * Assert that the given text is present in the message's blocks.
+     */
+    public function assertSeeInBlocks(string $string): self
+    {
+        PHPUnit::assertStringContainsString(
+            $string,
+            $this->blockTextForAssertions(),
+            "Did not see expected text [{$string}] within Slack message blocks."
+        );
+
+        return $this;
+    }
+
+    /**
+     * Assert that the given text is not present in the message's blocks.
+     */
+    public function assertDontSeeInBlocks(string $string): self
+    {
+        PHPUnit::assertStringNotContainsString(
+            $string,
+            $this->blockTextForAssertions(),
+            "Saw unexpected text [{$string}] within Slack message blocks."
+        );
+
+        return $this;
+    }
+
+    /**
+     * Get the text content of the message's blocks for assertions.
+     */
+    protected function blockTextForAssertions(): string
+    {
+        $blocks = $this->toArray()['blocks'] ?? [];
+
+        $text = [];
+
+        array_walk_recursive($blocks, function ($value, $key) use (&$text) {
+            if ($key === 'text' && is_string($value)) {
+                $text[] = $value;
+            }
+        });
+
+        return implode(PHP_EOL, $text);
     }
 }

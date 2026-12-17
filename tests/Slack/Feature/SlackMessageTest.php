@@ -17,6 +17,7 @@ use Illuminate\Tests\Notifications\Slack\SlackChannelTestNotifiable;
 use Illuminate\Tests\Notifications\Slack\SlackChannelTestNotification;
 use Illuminate\Tests\Notifications\Slack\TestCase;
 use LogicException;
+use PHPUnit\Framework\ExpectationFailedException;
 use RuntimeException;
 
 class SlackMessageTest extends TestCase
@@ -573,6 +574,57 @@ class SlackMessageTest extends TestCase
         $this->assertStringNotContainsStringIgnoringCase('#ghost-talk', $returnedUrl);
 
         $this->assertEquals($expectedUrl, $returnedUrl);
+    }
+
+    public function test_it_can_assert_against_the_message(): void
+    {
+        (new SlackMessage())
+            ->to('#ghost-talk')
+            ->text('Fallback')
+            ->headerBlock('Header')
+            ->sectionBlock(function (SectionBlock $block) {
+                $block->text('Section')->markdown();
+                $block->field('Field');
+            })
+            ->actionsBlock(function (ActionsBlock $block) {
+                $block->button('Button');
+            })
+            ->assertTo('#ghost-talk')
+            ->assertHasText('Fallback')
+            ->assertSeeInBlocks('Header')
+            ->assertSeeInBlocks('Section')
+            ->assertSeeInBlocks('Field')
+            ->assertSeeInBlocks('Button')
+            ->assertDontSeeInBlocks('Fallback')
+            ->assertDontSeeInBlocks('mrkdwn');
+    }
+
+    public function test_it_fails_when_the_message_is_not_sent_to_the_channel(): void
+    {
+        $this->expectException(ExpectationFailedException::class);
+
+        (new SlackMessage())->to('#ghost-talk')->assertTo('#random');
+    }
+
+    public function test_it_fails_when_the_message_does_not_have_the_text(): void
+    {
+        $this->expectException(ExpectationFailedException::class);
+
+        (new SlackMessage())->text('Fallback')->assertHasText('Other');
+    }
+
+    public function test_it_fails_when_the_text_is_not_in_the_blocks(): void
+    {
+        $this->expectException(ExpectationFailedException::class);
+
+        (new SlackMessage())->headerBlock('Header')->assertSeeInBlocks('Other');
+    }
+
+    public function test_it_fails_when_the_text_is_in_the_blocks(): void
+    {
+        $this->expectException(ExpectationFailedException::class);
+
+        (new SlackMessage())->headerBlock('Header')->assertDontSeeInBlocks('Header');
     }
 
     public function test_it_is_macroable(): void
